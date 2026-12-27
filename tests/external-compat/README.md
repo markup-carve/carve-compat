@@ -131,11 +131,8 @@ CARVE_MD4C_DRIVER=/tmp/carve-md4c-driver \
 smaller sweep; the report names every unmeasured target. The default command
 requires all nine targets and all three engines. It never skips a missing reader.
 
-The `Compatibility and website` workflow provisions every reader on pull
-requests, pushes to `main`, daily runs and manual dispatches. It uploads the
-JSON report even when comparisons fail. Main-branch runs build and publish the
-measured website after browser checks. See the root README for deployment and
-report-freshness behavior.
+No workflow runs this suite. The command writes the JSON report even when
+comparisons fail. See the root README for the website build and report freshness.
 
 
 ## Rich nodes and engine coverage
