@@ -4,7 +4,7 @@
     {
       "id": "underline-export",
       "direction": "export",
-      "carve": "A _marked_ word.\n",
+      "carve": "A {_marked_} word.\n",
       "tools": [
         "mdast",
         "hast",
@@ -285,7 +285,7 @@
         "cmark",
         "md4c"
       ],
-      "carve": "A ~removed~ word.\n",
+      "carve": "A {~removed~} word.\n",
       "expected": {
         "code": "unsupported-node",
         "fidelity": "degraded",

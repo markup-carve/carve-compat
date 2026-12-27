@@ -134,7 +134,7 @@ CARVE_PANDOC=.cache/pandoc/bin/pandoc npm run compat:commonmark -- --report=repo
 The default selects JavaScript, PHP, and Rust. Use `--engines=javascript` for the
 reference importer alone, or `--baselines=none` to omit the baseline. The library
 function `runCommonmarkSpec` omits baselines unless `{ baselines: ['pandoc-djot'] }`
-is supplied. Mismatches never fail this lane's CI step. Infrastructure
+is supplied. Mismatches never fail this command. Infrastructure
 errors, including invalid vendored data, engine pin mismatches, missing or
 incorrect Pandoc versions, and crashed drivers, fail the run. The report includes
 every example and totals by engine, baseline, and spec section.
@@ -162,10 +162,10 @@ The default selects JavaScript, PHP, and Rust; `--engines=javascript` selects
 only the reference importer. Six examples with renderer options are excluded.
 The upstream file list excludes `filters.test`. The report records exclusions,
 totals by engine and file, report classes, honesty outcomes, and report class
-disagreements. There are no baselines or declared differences yet. An absent
+disagreements. There are no baselines. An absent
 `tests/djot-tests/declared.json` means no declarations.
 
-Mismatches do not fail the CI measurement step. Invalid vendored data, engine
+Mismatches do not fail this command. Invalid vendored data, engine
 pin mismatches, and crashed drivers fail the run. The site includes
 `reports/djot.json` when present; `--djot=path` selects another file.
 See [vendored data provenance and license](tests/djot-tests/README.md).
@@ -196,19 +196,14 @@ npm run test:site
 
 ## GitHub Actions and Pages
 
-Pull requests run unit tests, provision all readers, measure compatibility,
-build the website and run browser checks. They upload evidence and a site
-artifact without publishing.
+The only workflow, `Redirect to carve-conformance`, deploys the static pages in
+`redirect/` to GitHub Pages. They forward every address of the former website,
+with its query and fragment, to its new location. It runs on pushes to `main`
+and on manual dispatch.
 
-Pushes to `main`, daily schedules and manual runs publish through GitHub Pages.
-Pages uses the GitHub Actions build type. The deployment environment is
-`github-pages`; deployment runs only from `main`.
-
-A comparison failure still produces a report and makes the workflow fail.
-Once the site build and browser checks pass, that report can publish with the
-failure visible. Setup, unit, build or browser failures prevent deployment.
-The previous report stays available with its measurement date; the page flags
-reports older than 48 hours.
+No workflow runs tests, measures compatibility or builds the website here. Use
+the commands above to run them locally. The built page flags reports older than
+48 hours.
 
 ## Revisions and upstream work
 
@@ -219,8 +214,8 @@ a vendored snapshot whose source revision and license are recorded in
 `resources/provenance.json`. Each report also includes its SHA-256 hash, the
 hashes of the raw fixture files, tool versions, suite revision and measurement time.
 
-Daily runs test the locked dependencies. Updating an engine, schema or reader
-requires a reviewed dependency change and a new measured report. Keep the
+Updating an engine, schema or reader requires a reviewed dependency change and
+a new measured report. Keep the
 schema snapshot and its provenance together when updating the contract.
 
 The pinned Djot writer cannot serialize hard breaks. A tested adapter workaround
