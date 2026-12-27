@@ -18,8 +18,9 @@ export function declarationSummaries(differences, rows, selectedEngines) {
 }
 
 export function reportDisagreements(examples, rows) {
+  const byExample = Map.groupBy(rows, row => row.example)
   return examples.flatMap(e => {
-    const results = rows.filter(row => row.example === e.example)
+    const results = byExample.get(e.example) ?? []
     if (new Set(results.map(row => row.reportClass)).size < 2) return []
     return [{ example:e.example, section:e.section, ...(e.link ? {link:e.link} : {}), classes:Object.fromEntries(results.map(row => [row.engine,row.reportClass])), codes:Object.fromEntries(results.map(row => [row.engine,row.diagnostics.map(d => d.code)])) }]
   })
