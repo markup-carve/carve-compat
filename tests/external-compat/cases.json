@@ -197,7 +197,7 @@
         "hast",
         "pandoc"
       ],
-      "carve": "A ~deleted~ word.\n",
+      "carve": "A {~deleted~} word.\n",
       "markdown": "A ~~deleted~~ word.\n",
       "html": "<p>A <del>deleted</del> word.</p>",
       "pandocMarkdown": "A ~~deleted~~ word.\n"
@@ -498,7 +498,7 @@
         "djot",
         "pandoc"
       ],
-      "carve": "| Name | Value |\n| --- | --- |\n| Alpha | *bold* |\n| Empty | |\n",
+      "carve": "|= Name |= Value |\n| Alpha | *bold* |\n| Empty | |\n",
       "markdown": "| Name | Value |\n| --- | --- |\n| Alpha | **bold** |\n| Empty | |\n",
       "djot": "| Name | Value |\n|---|---|\n| Alpha | *bold* |\n| Empty | |\n",
       "html": "<table><tr><th>Name</th><th>Value</th></tr><tr><td>Alpha</td><td><strong>bold</strong></td></tr><tr><td>Empty</td><td></td></tr></table>",
@@ -568,7 +568,7 @@
         "djot",
         "pandoc"
       ],
-      "carve": "A. one\nA. two\n",
+      "carve": "A.  one\nA.  two\n",
       "djot": "A. one\nA. two\n",
       "pandocMarkdown": "A.  one\nB.  two\n"
     },
@@ -588,7 +588,7 @@
         "djot",
         "pandoc"
       ],
-      "carve": "I. one\nI. two\n",
+      "carve": "I.  one\nI.  two\n",
       "djot": "I. one\nI. two\n",
       "pandocMarkdown": "I.  one\nII.  two\n"
     },
@@ -622,7 +622,7 @@
         "djot",
         "pandoc"
       ],
-      "carve": "| Name | Detail |\n|---|---|\n| Café 😀 | [link](/path?q=1) |\n| `x < y` | /soft/ and *bold* |\n",
+      "carve": "|= Name |= Detail |\n| Café 😀 | [link](/path?q=1) |\n| `x < y` | /soft/ and *bold* |\n",
       "markdown": "| Name | Detail |\n|---|---|\n| Café 😀 | [link](/path?q=1) |\n| `x < y` | *soft* and **bold** |\n",
       "djot": "| Name | Detail |\n|---|---|\n| Café 😀 | [link](/path?q=1) |\n| `x < y` | _soft_ and *bold* |\n",
       "pandocMarkdown": "| Name | Detail |\n|---|---|\n| Café 😀 | [link](/path?q=1) |\n| `x < y` | *soft* and **bold** |\n",
@@ -635,7 +635,7 @@
         "djot",
         "pandoc"
       ],
-      "carve": "| Name | Note |\n|---|---|\n| Alpha | word[^1] |\n\n[^1]: Table note.\n",
+      "carve": "|= Name |= Note |\n| Alpha | word[^1] |\n\n[^1]: Table note.\n",
       "markdown": "| Name | Note |\n|---|---|\n| Alpha | word[^1] |\n\n[^1]: Table note.\n",
       "djot": "| Name | Note |\n|---|---|\n| Alpha | word[^1] |\n\n[^1]: Table note.\n",
       "pandocMarkdown": "| Name | Note |\n|---|---|\n| Alpha | word[^1] |\n\n[^1]: Table note.\n"
