@@ -178,7 +178,9 @@ npm run site:preview
 ```
 
 Open `http://localhost:4173`. The builder requires a report with provenance;
-it never substitutes sample results. To build from another measured report:
+it never substitutes sample results. For the CommonMark and Djot reports it also
+compares the stored HTML of every row again and refuses a status that disagrees.
+To build from another measured report:
 
 ```sh
 npm run site:build -- reports/javascript.json
