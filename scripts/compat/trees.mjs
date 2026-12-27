@@ -5,6 +5,8 @@ import { find, html } from 'property-information'
 
 export const text = value => ({ type: 'text', value })
 export const document = children => ({ type: 'document', children, srcByteLength: 0 })
+const blockTypes = new Set(['paragraph', 'list', 'heading', 'block_quote', 'code_block', 'table', 'definition_list', 'div', 'thematic_break'])
+const isBlank = node => node.type === 'text' && /^\s*$/.test(node.value)
 
 export function coalesce(nodes) {
   const out = []
@@ -25,7 +27,7 @@ export function semantics(value) {
   for (const [key, field] of Object.entries(value)) {
     if (['pos', 'srcByteLength', 'bulletChar', 'delim', 'order'].includes(key)) continue
     if (key === 'start' && field === 1) continue
-    out[key] = semantics(field)
+    out[key] = key === 'keyValues' ? { ...field } : semantics(field)
   }
   return out
 }
@@ -115,6 +117,31 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
     return attrs
   }
   const sectionAttrs=(child,path)=>{const attrs=readAttrs(child.properties??{},child.tagName,path);return Object.keys(attrs).length?attrs:undefined}
+  const hasBlocks = parts => parts.flat().some(c => blockTypes.has(c.type))
+  // Unsupported children map to bare text; keep each one a paragraph of its own.
+  const separateFallbacks = (n, parts) => parts.flatMap((part, i) => {
+    const nodes = [part].flat()
+    return n.children[i].type !== 'text' && nodes.length === 1 && nodes[0].type === 'text' ? [{ type: 'paragraph', children: nodes }] : nodes
+  })
+  const groupBlocks = nodes => {
+    const body = []
+    let pending = []
+    const flush = () => {
+      const parts = coalesce(pending)
+      pending = []
+      if (options.generated) {
+        if (parts[0]?.type === 'text') parts[0].value = parts[0].value.replace(/^\s+/, '')
+        if (parts.at(-1)?.type === 'text') parts.at(-1).value = parts.at(-1).value.replace(/\s+$/, '')
+      }
+      if (parts.some(c => !isBlank(c))) body.push({ type: 'paragraph', children: parts })
+    }
+    for (const node of nodes) {
+      if (blockTypes.has(node.type)) { flush(); body.push(node) }
+      else pending.push(node)
+    }
+    flush()
+    return body
+  }
   const map = (n, path, block = false, taskContext = false) => {
     if (n.type === 'text') return text(n.value)
     if (n.type === 'root') return document(blocks(n.children, path))
@@ -142,8 +169,9 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
       ctx.note(path,'task-checkbox','normalized','Moved checkbox state to its list item.');return []
     }
     const generatedLang = options.generated && options.renderer === 'pandoc' && tag === 'pre' ? props.className?.[0] : options.generated && tag === 'pre' && props.className?.includes('code') ? props.className.find(c => !['code', 'literal-block'].includes(c)) : undefined
-    const children = () => {
-      const mapped = coalesce(n.children.map((c, i) => map(c, `${path}/children/${i}`, false, taskContext || tag === 'li')))
+    const childParts = () => n.children.map((c, i) => map(c, `${path}/children/${i}`, false, taskContext || tag === 'li'))
+    const children = (parts = childParts()) => {
+      const mapped = coalesce(parts)
       if(noteBodies.has(n) && n.children.at(-1)?.tagName==='a' && mapped.at(-1)?.type==='text')mapped.at(-1).value=mapped.at(-1).value.replace(/\s+$/,'')
       for (let i = 1; i < mapped.length; i++) if (mapped[i - 1].type === 'hard_break' && mapped[i].type === 'text') mapped[i].value = mapped[i].value.replace(/^\n/, '')
       return mapped
@@ -156,7 +184,7 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
     else if (tag === 'span') result = {type:'span',children:children()}
     else if (tag === 'dl') result = {type:'definition_list',items:blocks(n.children,path)}
     else if (tag === 'dt') result = {type:'definition_term',children:children()}
-    else if (tag === 'dd') { const hasBlocks=n.children.some(c=>['p','ul','ol','pre','blockquote','dl'].includes(c.tagName));result={type:'definition_description',children:hasBlocks?blocks(n.children,path):[{type:'paragraph',children:children()}]} }
+    else if (tag === 'dd') { const parts=childParts();result={type:'definition_description',children:hasBlocks(parts)?groupBlocks(separateFallbacks(n,parts)):[{type:'paragraph',children:children(parts)}]} }
     else if (tag === 'table') {
       const rows = [], bodies = [], head = [], foot = [], columns = []
       const expand=group=>{for(const [r,row]of group.entries())for(const cell of row.cells)if(cell.rowspan===0 || cell.rowspan>group.length-r){const count=group.length-r;ctx.note(`${spanOrigins.get(cell)}/properties/rowSpan`,'html-rowspan-clamped','normalized',cell.rowspan===0?'Expanded HTML rowspan zero to the end of its row group.':'Clamped HTML rowspan to the remaining rows of its group.');if(count>1)cell.rowspan=count;else delete cell.rowspan}return expandTableSpans(group)}
@@ -169,7 +197,6 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
         const cp = `${path}/children/${i}`
         if(child.tagName==='caption'){
           const content=coalesce(child.children.flatMap((c,j)=>map(c,`${cp}/children/${j}`)))
-          const blockTypes=new Set(['paragraph','list','heading','block_quote','code_block','table','definition_list','div','thematic_break'])
           result??={type:'table'}
           if(content.length===1 && content[0].type==='paragraph'){const paragraph=content[0];result.caption=paragraph.attrs?[{type:'span',attrs:paragraph.attrs,children:paragraph.children}]:paragraph.children;ctx.note(`${cp}/children`,'caption-paragraph-normalization','normalized','Mapped a single caption paragraph to the inline caption model while retaining its content and attributes.')}
           else if(content.some(c=>blockTypes.has(c.type))){ctx.note(`${cp}/children`,'unsupported-field','degraded','Carve table captions hold inline content; the HTML caption block structure cannot be retained.');result.caption=[text(content.map(plain).join(' '))]}
@@ -206,10 +233,9 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
     }
     else if (tag === 'tr') result={type:'table_row',cells:n.children.filter(c=>['td','th'].includes(c.tagName)).map((c,i)=>map(c,`${path}/cells/${i}`))}
     else if (tag === 'td' || tag === 'th') {
-      const parts=children(), layout=htmlLayout(props), {residualStyle,width,...cellLayout}=layout
-      const content=parts.filter(c=>c.type!=='text'||!/^[\s]*$/.test(c.value))
-      const hasBlocks=content.some(c=>['paragraph','list','block_quote','code_block','table','definition_list','heading','thematic_break','div'].includes(c.type))
-      const cellContent=hasBlocks?(content.length===1 && content[0].type==='paragraph'?{children:content[0].children}:{blocks:blocks(n.children,path)}):{children:parts}
+      const parts=childParts(), {residualStyle,width,...cellLayout}=htmlLayout(props)
+      const content=hasBlocks(parts)?groupBlocks(separateFallbacks(n,parts)):undefined
+      const cellContent=!content?{children:children(parts)}:content.length===1 && content[0].type==='paragraph' && !content[0].attrs?{children:content[0].children}:{blocks:content}
       result={type:'table_cell',header:tag==='th',...cellContent,...cellLayout,...(Number(props.colSpan)>1?{colspan:Number(props.colSpan)}:{}),...(props.rowSpan!==undefined && (Number(props.rowSpan)>1 || Number(props.rowSpan)===0)?{rowspan:Number(props.rowSpan)}:{})}
       spanOrigins.set(result,path)
       if(width)ctx.note(`${path}/properties/style`,'unsupported-field','dropped','A cell width cannot be represented as a column width without changing other cells.')
@@ -222,9 +248,17 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
     else if (tag === 'code') result = { type: 'code', value: plain(n) }
     else if (tag === 'pre') {
       const code = n.children.find(c => c.tagName === 'code') ?? n
-      const lang = code.properties?.className?.find(c => c.startsWith('language-'))?.slice(9) ?? generatedLang
+      const languageClass = code.properties?.className?.find(c => c.startsWith('language-'))
+      const lang = languageClass?.slice(9) ?? generatedLang
+      if (code !== n) {
+        const codePath = `${path}/children/${n.children.indexOf(code)}`
+        const { className, ...properties } = code.properties ?? {}, classes = className?.filter(c => c !== languageClass)
+        const lost = readAttrs({ ...properties, ...(classes?.length ? { className: classes } : {}) }, 'code', codePath, generatedLang)
+        for (const key of [...(lost.id === undefined ? [] : ['id']), ...(lost.classes ? ['className'] : []), ...Object.keys(lost.keyValues ?? {})]) ctx.note(`${codePath}/properties/${key}`, 'unsupported-field', 'dropped', 'Attributes on the code element inside preformatted text have no Carve slot.')
+        for (const [i, child] of n.children.entries()) if (child !== code && (child.type === 'element' || (child.type === 'text' && !isBlank(child)))) ctx.note(`${path}/children/${i}`, 'unsupported-node', 'dropped', 'Preformatted content beside the nested code element is outside this adapter subset.')
+      }
       let content = plain(code)
-      if (options.generated && content && !content.endsWith('\n')) {
+      if (options.generated && !options.exactCode && content && !content.endsWith('\n')) {
         ctx.note(path, 'code-terminal-newline', 'normalized', 'Added the terminal newline used by Carve code blocks.')
         content += '\n'
       }
@@ -240,20 +274,14 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
       }
       result = { type: 'list', ordered: tag === 'ol', ...(tag==='ol' && ['a','A','i','I'].includes(props.type)?{olType:props.type}:{}), tight: !n.children.some(li => li.tagName === 'li' && li.children.some(p => p.tagName === 'p')), items, ...(tag === 'ol' && Number(props.start ?? 1) !== 1 ? { start: Number(props.start) } : {}) }
     } else if (tag === 'li') {
-      const hasBlocks = n.children.some(c => ['p', 'ul', 'ol', 'pre', 'blockquote'].includes(c.tagName))
-      const inlineChildren = children()
-      if (!hasBlocks) {
+      const inlineChildren = children(), nested = hasBlocks(inlineChildren)
+      if (!nested) {
         if (inlineChildren[0]?.type === 'text') inlineChildren[0].value = inlineChildren[0].value.replace(/^\n/, '')
         if (inlineChildren.at(-1)?.type === 'text') inlineChildren.at(-1).value = inlineChildren.at(-1).value.replace(/\n$/, '')
       }
       const findCheckbox=node=>node.children?.flatMap(c=>c.tagName==='input' && c.properties?.type==='checkbox'?[c]:c.tagName==='p'?findCheckbox(c):[])??[];let checkbox=findCheckbox(n)[0];
       checkbox??=n.children.find(c=>c.tagName==='input' && c.properties?.type==='checkbox') ?? n.children.find(c=>c.tagName==='p')?.children.find(c=>c.tagName==='input' && c.properties?.type==='checkbox')
-      const body=[]
-      if(hasBlocks){
-        let pending=[]
-        const flush=()=>{const parts=coalesce(pending);pending=[];if(options.generated){if(parts[0]?.type==='text')parts[0].value=parts[0].value.replace(/^\s+/,'');if(parts.at(-1)?.type==='text')parts.at(-1).value=parts.at(-1).value.replace(/\s+$/,'')}if(parts.some(c=>c.type!=='text'||!/^[\s]*$/.test(c.value)))body.push({type:'paragraph',children:parts})}
-        for(const part of inlineChildren){if(['paragraph','list','code_block','block_quote','definition_list','table','thematic_break','heading','div'].includes(part.type)){flush();body.push(part)}else pending.push(part)}flush()
-      }else body.push({type:'paragraph',children:inlineChildren})
+      const body=nested?groupBlocks(inlineChildren):[{type:'paragraph',children:inlineChildren}]
       if(checkbox && body[0]?.children?.[0]?.type==='text')body[0].children[0].value=body[0].children[0].value.replace(/^\n+/,'').replace(/^ /,'')
       result = { type: 'list_item', children:body,...(checkbox?{checked:!!checkbox.properties.checked}:{}) }
     } else if (options.keepDivs && tag === 'div') result = { type: 'div', children: blocks(n.children, path) }

@@ -65,7 +65,7 @@ export function renderedWhitespace(tree) {
   if (!tree || typeof tree !== 'object') return tree
   if (['code','code_block'].includes(tree.type)) return structuredClone(tree)
   if (tree.type === 'text') return { ...tree, value:tree.value.replace(/[ \t\n\r\f]+/g, ' ') }
-  const out = Object.fromEntries(Object.entries(tree).map(([key,value]) => [key,renderedWhitespace(value)]))
+  const out = Object.fromEntries(Object.entries(tree).map(([key,value]) => [key,key === 'keyValues' ? {...value} : renderedWhitespace(value)]))
   if (['paragraph','heading','table_cell','definition_term'].includes(tree.type) && out.children) {
     if (out.children[0]?.type === 'text') out.children[0].value = out.children[0].value.replace(/^ +/, '')
     if (out.children.at(-1)?.type === 'text') out.children.at(-1).value = out.children.at(-1).value.replace(/ +$/, '')
@@ -118,15 +118,17 @@ export function validateDeclarations(source = readFileSync(declaredPath), exampl
 export function applyDeclaration(comparison, difference) {
   if (!difference || comparison.status !== 'mismatch') return comparison
   const normalize = tree => renderedWhitespace(normalizations[difference.normalization](tree))
-  const matches = isDeepStrictEqual(normalize(comparison.expected), normalize(comparison.actual))
+  const matches = !comparison.lossy && isDeepStrictEqual(normalize(comparison.expected), normalize(comparison.actual))
   return { ...comparison, status:matches ? 'declared' : 'mismatch', declaration:matches ? { id:difference.id } : { id:difference.id, insufficient:true } }
 }
 
 export function compareHtml(expectedHtml, carveHtml, { expectedGenerated = false } = {}) {
-  const expectedContext = context('commonmark-spec')
-  const expected = renderedWhitespace(semantics(fromHast(parseHtml(layout(expectedHtml)), expectedContext, expectedGenerated ? { generated:true, renderer:'djot', keepDivs:true } : {})))
-  const actual = renderedWhitespace(semantics(fromHast(parseHtml(layout(carveHtml)), context('carve'), { generated:true, renderer:'carve', ...(expectedGenerated ? { keepDivs:true } : {}) })))
-  return { status:expectedContext.diagnostics.some(loss) ? 'not-comparable' : isDeepStrictEqual(expected, actual) ? 'match' : 'mismatch', expected, actual }
+  const read = (html, ctx, options) => renderedWhitespace(semantics(fromHast(parseHtml(layout(html)), ctx, { ...options, exactCode:true })))
+  const expectedContext = context('commonmark-spec'), actualContext = context('carve')
+  const expected = read(expectedHtml, expectedContext, expectedGenerated ? { generated:true, renderer:'djot', keepDivs:true } : {})
+  const actual = read(carveHtml, actualContext, { generated:true, renderer:'carve', ...(expectedGenerated ? { keepDivs:true } : {}) })
+  const lossy = actualContext.diagnostics.some(loss)
+  return { status:expectedContext.diagnostics.some(loss) ? 'not-comparable' : !lossy && isDeepStrictEqual(expected, actual) ? 'match' : 'mismatch', expected, actual, lossy }
 }
 
 export function runCommonmarkSpec(selectedEngines = engineNames, { baselines:selectedBaselines = [] } = {}) {

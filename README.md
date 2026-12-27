@@ -95,8 +95,8 @@ selected Carve engine. Every engine's Carve output is rendered by the JavaScript
 reference renderer and compared structurally with the spec's expected HTML.
 The comparator removes renderer indentation before tags, collapses HTML whitespace
 outside code, trims inline edges in paragraphs, headings, table cells, and definition
-terms, and ignores Carve's generated heading IDs and section wrappers. Code whitespace
-remains significant.
+terms, and ignores Carve's generated heading IDs and section wrappers. Code whitespace,
+including the final line break of a code block, remains significant.
 
 Documented Carve rendering differences are listed in `tests/commonmark-spec/declared.json`.
 Each declaration is rechecked by applying its named normalization to both the expected and the actual
@@ -114,7 +114,8 @@ raw HTML passthrough on. Pandoc writes raw HTML as Djot `=html` raw content, whi
 djot.js passes through.
 
 Results are `match`, `mismatch`, `declared`, `not-comparable` when the HTML mapper cannot
-represent the expected structure, or `failed` when importing fails. Importer
+represent the expected structure, or `failed` when importing fails. When the mapper can
+represent the expected structure but not Carve's output, the result is `mismatch`. Importer
 reports have three classes: `names-loss` names a degraded or dropped feature;
 `unverified-only` has `fidelity-unverified` without a named loss; `clean` has
 neither. Comparable rows also use the five honesty outcomes described above;
