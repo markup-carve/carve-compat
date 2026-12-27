@@ -74,6 +74,7 @@ export function context(tool) {
 export function plain(node) {
   if(node?.type==='table')return [...(node.caption??[]),...node.rows].map(plain).join('')
   if (typeof node === 'string') return node
+  if ((node.type ?? node.tag) === 'soft_break') return ' '
   return node.value ?? node.text ?? node.literal ?? node.content ?? node.alt ?? node.properties?.alt ?? (node.children ?? node.items ?? node.rows ?? node.cells ?? node.blocks ?? []).map(plain).join('')
 }
 

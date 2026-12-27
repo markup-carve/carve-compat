@@ -93,6 +93,7 @@ export function toPandoc(root, apiVersion, ctx = context('pandoc')) {
     const a = foreignAttr(n.attrs)
     if (n.type === 'document') return { 'pandoc-api-version':apiVersion, meta:{}, blocks:(n.children ?? []).flatMap((child,i)=>{const p=`${path}/children/${i}`;if(child.type!=='footnote')return [map(child,p)];nestedFields(child,p,['label','children']);if(referenced.has(child.label))return [];ctx.note(p,'unsupported-node','degraded','Pandoc cannot retain an unreferenced footnote definition; retained its body as ordinary blocks.');return child.children.map((value,j)=>map(value,`${p}/children/${j}`))}) }
     if (n.type === 'text' || n.type === 'escaped_text') return node('Str', n.value)
+    if (n.type === 'soft_break') return node('SoftBreak')
     const inline = { emphasis:'Emph', strong:'Strong', strike:'Strikeout', underline:'Underline', superscript:'Superscript', subscript:'Subscript' }
     if (inline[n.type]) return node(inline[n.type], children())
     if (n.type === 'paragraph') return node(tight ? 'Plain' : 'Para', children())
