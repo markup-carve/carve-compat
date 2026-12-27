@@ -270,7 +270,7 @@ export function fromHast(root, ctx = context('hast'), options = {}) {
 
 export function fromMdast(root, ctx = context('mdast')) {
   const definitions = new Map()
-  const collect = n => { if (n.type === 'definition') definitions.set(n.identifier, n); n.children?.forEach(collect) }
+  const collect = n => { if (n.type === 'definition' && !definitions.has(n.identifier)) definitions.set(n.identifier, n); n.children?.forEach(collect) }
   collect(root)
   const map = (n, path) => {
     const children = () => coalesce((n.children ?? []).flatMap((c, i) => map(c, `${path}/children/${i}`)))
@@ -288,7 +288,7 @@ export function fromMdast(root, ctx = context('mdast')) {
     if (n.type === 'inlineCode') return { type: 'code', value: n.value }
     if (n.type === 'code') {
       if (n.meta) ctx.note(`${path}/meta`, 'unsupported-field', 'dropped', 'Code metadata is outside the shared subset.')
-      return { type: 'code_block', content: n.value + '\n', ...(n.lang ? { lang: n.lang } : {}) }
+      return { type: 'code_block', content: n.value && n.value + '\n', ...(n.lang ? { lang: n.lang } : {}) }
     }
     if (n.type === 'list') return { type: 'list', ordered: n.ordered, tight: !n.spread && !n.children.some(c => c.spread), items: children(), ...(n.ordered && n.start !== 1 ? { start: n.start } : {}) }
     if (n.type === 'link' || n.type === 'image' || n.type === 'linkReference' || n.type === 'imageReference') {
